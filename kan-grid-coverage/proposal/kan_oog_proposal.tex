@@ -1,0 +1,240 @@
+\documentclass[11pt,a4paper]{article}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%  GROUP DETAILS (filled in)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newcommand{\studentname}{Farooq Shafi (457166) \and Moazam Saif (464994) \and Hassan Abbas (464995)}
+\newcommand{\university}{BESE-14A}
+\newcommand{\coursename}{Semester Project, Fall 2026}
+\newcommand{\instructor}{Dr.\ Daud Abdullah}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.3pt}
+\lhead{\small KAN Grid-Support Coverage --- Project Proposal}
+\rhead{\small BESE-14A, Fall 2026}
+\cfoot{\small\thepage}
+\setlength{\headheight}{14pt}
+
+\newcommand{\silu}{\operatorname{SiLU}}
+\newcommand{\E}{\mathbb{E}}
+
+\title{\textbf{Where the Splines Run Out:}\\[3pt]
+Layer-wise Grid-Support Coverage as a Predictor of\\
+Extrapolation Failure in Kolmogorov--Arnold Networks}
+\author{\studentname\\[4pt] \university}
+\date{Semester Project Proposal --- \coursename\\ Submitted to: \instructor\\ \today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Kolmogorov--Arnold Networks (KANs) place learnable B-spline functions on the edges of the network. Each spline is defined only on a finite grid; outside it, the learned component vanishes and the edge falls back to its fixed base function, so the network's behaviour is no longer determined by what it learned. We propose to test whether this mechanism yields a cheap, post-hoc predictor of \emph{per-sample extrapolation error}. We define a family of layer-wise grid-coverage scores (hard, soft, and importance-weighted) computed on a KAN's own hidden activations against a \emph{frozen} training support, and evaluate them on controlled extrapolation benchmarks with known ground truth, AI Feynman equations, and two real tabular distribution shifts. Existing KAN out-of-distribution detectors target ``is this input from another distribution?'' in classification; our target is ``will this KAN be wrong here?'' in regression, and we explicitly characterise both false alarms (benign extrapolation) and misses (failures inside the grid). Whatever the outcome, the project yields a clear, reproducible answer on when KAN grid coverage can and cannot be trusted as a reliability signal.
+\end{abstract}
+
+%---------------------------------------------------------------
+\section{Motivation and Problem Statement}
+%---------------------------------------------------------------
+KANs \cite{liu2024kan} replace the fixed activation functions of an MLP with learnable univariate functions on the edges, typically B-splines on a finite grid. The grid brings locality, interpretability and refinability, but also a limitation: a spline is trained, and defined, only where its grid has support. When an activation leaves the grid, the spline contribution vanishes and the layer behaves like its base (SiLU) component \cite{bodner2024convkan}. This is a concrete, mechanistic route to extrapolation failure, and it is more specific than a generic ``distance from the training data'' argument.
+
+KANs are promoted for scientific modelling and symbolic discovery, settings where one routinely queries a model beyond the range it was fitted on. Knowing \emph{when} a trained KAN should not be trusted, without training an ensemble, would be practically valuable. This motivates the central question:
+
+\begin{quote}
+\emph{Can the fraction and severity of a sample's activations that fall outside the grids a KAN was trained on predict that KAN's error on that sample?}
+\end{quote}
+
+\paragraph{Contributions (planned).}
+\begin{enumerate}[label=\textbf{C\arabic*.}]
+  \item \textbf{Error-prediction formulation.} We evaluate coverage scores against per-sample regression error on benchmarks with controlled, known distance from the training support, rather than against in-/out-of-distribution labels.
+  \item \textbf{Layer-wise, soft, importance-weighted scores on hidden activations,} together with a \emph{frozen-support protocol} that separates \emph{grid support} (where the spline is defined) from \emph{data support} (where it was trained).
+  \item \textbf{Incremental-value analysis} against input-space baselines, an AdaptKAN-style histogram score, and deep ensembles.
+  \item \textbf{Failure taxonomy:} false alarms from benign extrapolation, misses from in-grid holes, and the effect of grid-adaptation policy on the validity of the signal.
+\end{enumerate}
+
+%---------------------------------------------------------------
+\section{Background}
+%---------------------------------------------------------------
+Layer $l$ of a KAN receives $h^{l-1}\in\mathbb{R}^{n_{l-1}}$ (with $h^0=x$) and produces $h^{l}_j=\sum_i \phi_{l,i,j}(h^{l-1}_i)$. In the original formulation \cite{liu2024kan} each edge is
+\begin{equation}
+\phi_{l,i,j}(z)=w^{b}_{l,i,j}\,\silu(z)+w^{s}_{l,i,j}\sum_{m}c_{l,i,j,m}\,B_m(z),
+\end{equation}
+where $B_m$ are degree-$k$ B-spline bases on a grid $[a_{l,i},b_{l,i}]$ with $G$ cells of width $d_{l,i}=(b_{l,i}-a_{l,i})/G$. The grid belongs to the \emph{input node} $i$ of layer $l$, so every hidden layer has its own grid that must cover the range of the previous layer's outputs. Training procedures therefore adapt grids to the data: \texttt{pykan} re-fits grids from batch samples, and AdaptKAN \cite{moody2025adaptkan} stretches and shrinks them using exponential-moving-average histograms.
+
+\paragraph{Mechanistic observation (to be verified in Weeks 1--2).} With the extended-knot construction used in \texttt{pykan}, all B-spline bases are zero beyond $b_{l,i}+k\,d_{l,i}$, so the edge reduces to $w^{b}\silu(z)$ there. Out-of-grid behaviour is implementation dependent (some formulations clamp indices or continue polynomial pieces), so the project begins with an empirical audit of each implementation we use.
+
+%---------------------------------------------------------------
+\section{Related Work and Positioning}
+%---------------------------------------------------------------
+\paragraph{Closest prior work: AdaptKAN.} Moody and Usevitch \cite{moody2025adaptkan} attach to every input feature of every layer an EMA histogram with two extra out-of-domain bins, used to adapt grids during training. As a by-product they propose an OOD score, the mean log of the normalised histogram-bin mass over features, and report strong AUROC on OpenOOD v1.5 CIFAR-10/100. We build on this work, but three differences define our contribution:
+\begin{enumerate}[label=(\roman*)]
+  \item \emph{Target.} Their evaluation is ID-vs-OOD labelling (semantic shift, classification). Ours is per-sample \emph{error} in regression, where an out-of-distribution input may be extrapolated correctly and an in-distribution one may fail.
+  \item \emph{Where the signal is computed.} Their OOD experiments apply the histogram to frozen ResNet-18 backbone features; the authors note that the full AdaptKAN architecture was not used for those results, and list regression-compatible extensions as future work. We compute scores on the \emph{KAN's own hidden activations}, layer by layer.
+  \item \emph{Signal type.} Their score is density-based (low bin mass). Ours is support-based and mechanistic (is the spline defined here, and how much of it is lost?), and we compare the two directly.
+\end{enumerate}
+Moreover, because grid adaptation redefines what ``outside'' means, our protocol freezes the support at the end of training.
+
+\begin{table}[h]
+\centering\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.9cm}XXX}
+\toprule
+\textbf{Work} & \textbf{Target} & \textbf{Signal computed on} & \textbf{Task / evaluation}\\
+\midrule
+AdaptKAN \cite{moody2025adaptkan} & ID vs.\ OOD labels (AUROC) & Frozen backbone features; density (log bin mass) & Classification, OpenOOD v1.5\\
+Canevaro et al.\ \cite{canevaro2025} & ID vs.\ OOD labels & Trained vs.\ untrained KAN activations on backbone features & Classification OOD benchmarks\\
+SVGP-KAN \cite{svgpkan} & Calibrated uncertainty & Bayesian predictive variance & Scientific regression, forecasting\\
+Conformalized-KANs \cite{conformalkan} & Prediction intervals & KAN ensembles + conformal calibration & Regression\\
+\midrule
+\textbf{This proposal} & \textbf{Per-sample extrapolation error} & \textbf{KAN hidden activations, all layers; grid and data support} & \textbf{Regression with controlled distance-to-support}\\
+\bottomrule
+\end{tabularx}
+\caption{Positioning relative to the closest KAN reliability work, as understood from the cited papers.}
+\end{table}
+
+\paragraph{Other context.} Extrapolation of ReLU MLPs is known to be asymptotically linear \cite{xu2021}, which motivates our study of \emph{benign} extrapolation. Deep ensembles \cite{lakshminarayanan2017} and Mahalanobis distance \cite{lee2018} are the standard uncertainty and distance baselines. A literature check was performed at proposal time and will be repeated before the final report.
+
+%---------------------------------------------------------------
+\section{Research Questions and Hypotheses}
+%---------------------------------------------------------------
+\begin{description}[leftmargin=1.2cm,labelwidth=1cm,style=sameline]
+  \item[RQ1] Does layer-wise grid coverage predict per-sample extrapolation error, beyond input-space distance?
+  \item[RQ2] Which variant (hard, soft, importance-weighted; sum vs.\ max aggregation; grid vs.\ data support) is the best predictor?
+  \item[RQ3] When does the signal fail: benign extrapolation (false alarms) and in-grid holes (misses)?
+  \item[RQ4] How do the grid-adaptation policy and architecture change the validity of the signal?
+\end{description}
+
+\begin{description}[leftmargin=1.2cm,labelwidth=1cm,style=sameline]
+  \item[H1] Layer-wise soft coverage score correlates positively with normalised error (Spearman $\rho>0$).
+  \item[H2] The layer-wise score has higher partial Spearman correlation (controlling for input-space distance) and higher failure AUROC than the input-level score alone; this is the central novel claim.
+  \item[H3] Importance-weighted scores outperform unweighted ones.
+  \item[H4] Adding coverage features to baseline features increases failure AUROC (complementarity), even if the coverage score alone does not beat every baseline.
+  \item[H5] $P(\text{failure}\mid \text{out-of-grid})$ depends on the tail behaviour of the target function (e.g.\ near-linear tails are benign, oscillatory or exponential tails are not), so coverage is necessary but not sufficient for failure.
+\end{description}
+
+%---------------------------------------------------------------
+\section{Proposed Method}
+%---------------------------------------------------------------
+\paragraph{Frozen support.} After training ends and all grid updates are disabled, store for every layer-input node $(l,i)$: (a) the grid $[a_{l,i},b_{l,i}]$ (\emph{grid support}), and (b) the minimum and maximum training activation $[m_{l,i},M_{l,i}]$ (\emph{data support}), optionally robustified with the 0.5/99.5 percentiles. The gap between the two (a grid wider than the data) is where in-grid but unseen regions arise.
+
+\paragraph{Scores.} For a sample $x$ with activations $h^{l-1}_i(x)$, define the overshoot in units of grid cells
+\begin{equation}
+o_{l,i}(x)=\frac{\max\{0,\;a_{l,i}-h^{l-1}_i,\;h^{l-1}_i-b_{l,i}\}}{d_{l,i}},
+\qquad
+\rho_{l,i}(x)=\min\{1,\;o_{l,i}(x)/k\},
+\end{equation}
+where the saturation at $k$ cells reflects that, in the \texttt{pykan} construction, the spline is fully lost beyond $k$ cells from the edge. The layer score and aggregates are
+\begin{equation}
+S_l(x)=\sum_{i}\omega_{l,i}\,\rho_{l,i}(x),\qquad
+S_{\max}(x)=\max_l S_l(x),\qquad
+S_{\Sigma}(x)=\sum_l S_l(x),
+\end{equation}
+with uniform weights $\omega_{l,i}=1/n_{l-1}$, or importance weights $\omega_{l,i}=I_{l,i}/\sum_{i'}I_{l,i'}$ where $I_{l,i}=\sum_j\E_{\text{train}}|\phi_{l,i,j}(h^{l-1}_i)|$ is the L1 edge attribution used by \texttt{pykan}. The \emph{hard} variant replaces $\rho$ by $\mathbf 1[o>0]$. The \emph{data-support} variant replaces $[a,b]$ by $[m,M]$. We also record the \emph{origin depth} $\ell^*(x)=\min\{l:S_l(x)>0\}$, which separates failures that start at the input from those that arise only in hidden layers. All scores are computed in one forward pass with hooks.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[>=Stealth, box/.style={draw, rounded corners, minimum width=2.3cm, minimum height=0.95cm, align=center, font=\small}]
+\node[box] (x) {Input $x$\\ \scriptsize inside training range};
+\node[box, right=1.3cm of x] (l1) {Layer 1\\ \scriptsize grid $[a_1,b_1]$};
+\node[box, right=1.3cm of l1] (l2) {Layer 2\\ \scriptsize grid $[a_2,b_2]$};
+\node[box, right=1.3cm of l2] (y) {Output $\hat y$\\ \scriptsize possibly wrong};
+\draw[->] (x) -- (l1);
+\draw[->] (l1) -- node[above, font=\scriptsize] {$h^1$} (l2);
+\draw[->] (l2) -- (y);
+\node[below=0.25cm of l2, text=red!70!black, font=\scriptsize, align=center] {$h^1\notin[a_2,b_2]$: spline term vanishes,\\ only the base function remains};
+\end{tikzpicture}
+\caption{Hidden-layer escape: an input-level range check passes, yet a hidden activation leaves the next layer's grid. This is the case that layer-wise scores are designed to catch.}
+\end{figure}
+
+%---------------------------------------------------------------
+\section{Experimental Plan}
+%---------------------------------------------------------------
+\paragraph{Targets.} Normalised error $e(x)=|\hat f(x)-f(x)|/(\sigma_f+\epsilon)$, where $\sigma_f$ is the standard deviation of $f$ on an in-distribution set. Binary failure: $e(x)>\tau$, with $\tau$ the 95th percentile of error on a held-out in-distribution validation set (never the test set).
+
+\paragraph{Experiments.}
+\begin{description}[leftmargin=1.2cm,labelwidth=1cm,style=sameline]
+  \item[E1] \textbf{Controlled extrapolation.} Train on $[0,1]^d$; test on concentric shells at distances $\{0,0.1,0.25,0.5,1,2\}\times$ training width. Function classes by tail behaviour: polynomial, periodic, exponential/saturating, near-linear, and compositions.
+  \item[E2] \textbf{Layer-wise vs.\ input-level} on $2$--$4$D compositional functions with depth $2$--$3$, where hidden-layer escapes are likely (H1--H3).
+  \item[E3] \textbf{AI Feynman equations} \cite{udrescu2020}: training ranges chosen to avoid singularities, extrapolation by widening the sampling box.
+  \item[E4] \textbf{Grid-adaptation policies} (RQ4): fixed grid; \texttt{pykan} grid updates; AdaptKAN EMA adaptation.
+  \item[E5] \textbf{In-grid holes:} remove interior slabs from the training set and test inside them, to quantify misses.
+  \item[E6] \textbf{Real tabular shift} (if time permits): California Housing with a geographic split, and Bike Sharing trained on 2011 and tested on 2012.
+\end{description}
+
+\paragraph{Models.} \texttt{pykan} KAN (B-spline); efficient-KAN; AdaptKAN (official code); FastKAN (RBF, no hard support) as a negative control for the mechanism; and a SiLU MLP with matched parameter count as a reference \cite{yu2024fair}.
+
+\paragraph{Baselines the scores must beat or complement.} (B0) input bounding-box distance; (B1) Mahalanobis distance \cite{lee2018}; (B2) $k$-NN distance in input space; (B3) AdaptKAN-style histogram score (mean log bin mass, Eq.~(8) of \cite{moody2025adaptkan}) applied to the inputs and to every hidden layer, re-implemented for regression without the MSP term; (B4) deep-ensemble variance with $M=5$ \cite{lakshminarayanan2017}.
+
+\paragraph{Metrics.} Spearman correlation with error; \emph{partial} Spearman controlling for B0; AUROC and AUPRC for failure detection; risk--coverage curves (RMSE after rejecting the top-$q\%$ scores) and their area; calibration (mean error per score bin); incremental value (failure AUROC of a logistic regression on baseline features vs.\ baseline plus coverage features). We use $\ge5$ seeds and paired bootstrap confidence intervals, and report per-function-class results rather than only pooled ones.
+
+\paragraph{Ablations.} Grid size $G\in\{3,5,10,20\}$; spline order $k\in\{1,2,3\}$; depth $2$--$4$ and width $3$--$10$; base function on/off; label noise; percentile robustification of the data support.
+
+\paragraph{Feasibility.} Networks have at most about $10^4$ parameters and train in seconds to minutes on a CPU; scores need a single forward pass. The full grid of experiments fits on a laptop or a single consumer GPU.
+
+%---------------------------------------------------------------
+\section{Expected Outcomes, Success Criteria and Risks}
+%---------------------------------------------------------------
+\paragraph{Outcomes (all are informative).}
+\textbf{Positive:} layer-wise scores add predictive signal beyond input-space baselines (H2, H4 supported).
+\textbf{Mixed:} the signal works only for certain function classes or configurations, and we characterise when (H5).
+\textbf{Negative:} coverage is no better than a bounding box, or hidden activations rarely leave the grid; we explain why with the origin-depth and support-gap analyses.
+
+\paragraph{Operational success criterion for H2.} Layer-wise partial Spearman exceeds the input-level value by at least $0.05$, with a 95\% bootstrap interval excluding zero, in a majority of function classes.
+
+\paragraph{Risks and mitigation.}
+\begin{itemize}
+  \item \emph{Triviality}: if grids are fixed and data normalised, input-level coverage reduces to a bounding-box test. Mitigation: the contribution is hidden-layer coverage (E2) and the support-gap analysis.
+  \item \emph{Squashing layers}: normalisation between layers could force activations into the grid. Mitigation: audit each implementation in Weeks 1--2.
+  \item \emph{Implementation dependence} of out-of-grid behaviour. Mitigation: report results per implementation; do not generalise beyond what is tested.
+  \item \emph{Scope creep.} Stretch goals (coverage-normalised conformal intervals; fallback to an ensemble when coverage is violated) are attempted only if the main plan is complete by Week 6.
+\end{itemize}
+
+%---------------------------------------------------------------
+\section{Timeline (7 Weeks)}
+%---------------------------------------------------------------
+\begin{table}[h]
+\centering\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.8cm}X>{\raggedright\arraybackslash}p{4.0cm}}
+\toprule
+\textbf{Weeks} & \textbf{Activities} & \textbf{Milestone}\\
+\midrule
+1 & Run and debug the PyTorch pipeline; shallow control; audit out-of-grid behaviour of \texttt{pykan}, efficient-KAN and AdaptKAN; fix the frozen-support protocol & M1: audit note and working pipeline\\
+2 & Sanity checks; unsaturated score variant; hidden-grid width sweep & M2: benchmark and score definitions frozen\\
+3--4 & Core experiments E1 and E2 (hidden-layer escapes); analyse H1--H3 & M3: interim results, meeting with instructor\\
+4--5 & Baselines including the official AdaptKAN code; E4 (grid policies); E5 (in-grid holes) & M4: baseline comparison\\
+5--6 & E3 (Feynman); E6 (real data) if time permits; ablations & M5: full result set\\
+6--7 & Failure-case analysis; report writing; final presentation & Final submission\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Deliverables.} (1) Open-source code with hooks for the evaluated KAN implementations; (2) benchmark-generation scripts with fixed seeds; (3) final report; (4) final presentation.
+
+%---------------------------------------------------------------
+\begin{thebibliography}{99}\small
+\bibitem{liu2024kan} Z.~Liu, Y.~Wang, S.~Vaidya, F.~Ruehle, J.~Halverson, M.~Solja\v{c}i\'c, T.~Y.~Hou, M.~Tegmark. KAN: Kolmogorov--Arnold Networks. \emph{arXiv:2404.19756}, 2024.
+\bibitem{moody2025adaptkan} J.~Moody, J.~Usevitch. Automatic Grid Updates for Kolmogorov--Arnold Networks using Layer Histograms. \emph{arXiv:2511.08570}, 2025.
+\bibitem{canevaro2025} A.~Canevaro, J.~Schmidt, M.~S.~Marvi, H.~Yu, G.~Martius, J.~Jordan. Advancing Out-of-Distribution Detection via Local Neuroplasticity. \emph{ICLR}, 2025 (arXiv:2502.15833).
+\bibitem{bodner2024convkan} A.~D.~Bodner, A.~S.~Tepsich, J.~N.~Spolski, S.~Pourteau. Convolutional Kolmogorov--Arnold Networks. \emph{arXiv:2406.13155}, 2024.
+\bibitem{svgpkan} Uncertainty Quantification for Scientific Machine Learning using Sparse Variational Gaussian Process Kolmogorov--Arnold Networks (SVGP KAN). \emph{arXiv:2512.05306}, 2025.
+\bibitem{conformalkan} Conformalized-KANs: Uncertainty Quantification with Coverage Guarantees for Kolmogorov--Arnold Networks. \emph{arXiv:2504.15240}, 2025.
+\bibitem{xu2021} K.~Xu, M.~Zhang, J.~Li, S.~S.~Du, K.~Kawarabayashi, S.~Jegelka. How Neural Networks Extrapolate: From Feedforward to Graph Neural Networks. \emph{ICLR}, 2021.
+\bibitem{lakshminarayanan2017} B.~Lakshminarayanan, A.~Pritzel, C.~Blundell. Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles. \emph{NeurIPS}, 2017.
+\bibitem{lee2018} K.~Lee, K.~Lee, H.~Lee, J.~Shin. A Simple Unified Framework for Detecting Out-of-Distribution Samples and Adversarial Attacks. \emph{NeurIPS}, 2018.
+\bibitem{udrescu2020} S.-M.~Udrescu, M.~Tegmark. AI Feynman: A Physics-Inspired Method for Symbolic Regression. \emph{Science Advances}, 6(16), 2020.
+\bibitem{yu2024fair} R.~Yu, W.~Yu, X.~Wang. KAN or MLP: A Fairer Comparison. \emph{arXiv:2407.16674}, 2024.
+\end{thebibliography}
+
+\end{document}

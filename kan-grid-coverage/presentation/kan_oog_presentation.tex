@@ -1,0 +1,311 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%  GROUP DETAILS (filled in)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newcommand{\studentname}{Farooq Shafi, Moazam Saif, Hassan Abbas}
+\newcommand{\coursename}{Semester Project, Fall 2026 (BESE-14A)}
+\newcommand{\instructor}{Dr.\ Daud Abdullah}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,array,colortbl}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,patterns}
+
+\definecolor{navy}{RGB}{18,32,46}
+\definecolor{teal}{RGB}{31,122,122}
+\definecolor{lightteal}{RGB}{111,195,195}
+\definecolor{rust}{RGB}{168,69,26}
+\definecolor{cream}{RGB}{246,244,238}
+\definecolor{cardline}{RGB}{220,216,204}
+\definecolor{ink}{RGB}{20,32,43}
+\definecolor{slate}{RGB}{93,102,112}
+\definecolor{okgreen}{RGB}{40,130,80}
+
+\setbeamercolor{background canvas}{bg=cream}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{structure}{fg=teal}
+\setbeamersize{text margin left=1cm,text margin right=1cm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\color{teal}\raisebox{0.15ex}{\tiny$\blacksquare$}}
+\setbeamertemplate{frametitle}{%
+  \vspace{0.3cm}%
+  \begin{minipage}{\textwidth}%
+    {\Large\bfseries\color{navy}\insertframetitle\par}%
+    \vspace{3pt}%
+    {\color{teal}\rule{1.6cm}{2.5pt}}%
+  \end{minipage}%
+}
+\setbeamertemplate{footline}{%
+  \hbox to\paperwidth{\hspace{1cm}{\color{slate}\scriptsize Where the Splines Run Out}\hfill
+  {\color{slate}\scriptsize\insertframenumber\,/\,\inserttotalframenumber}\hspace{1cm}}\vskip0.3cm}
+
+\newcommand{\silu}{\operatorname{SiLU}}
+\newcommand{\card}[4]{%
+  \begin{tikzpicture}
+    \node[fill=white,draw=cardline,line width=0.6pt,rounded corners=5pt,inner sep=9pt,
+          text width=#1,minimum height=#2,align=left,anchor=north west]
+      {{\bfseries\color{teal}#3}\\[3pt]{\small #4}};
+  \end{tikzpicture}}
+\newcommand{\darkcard}[4]{%
+  \begin{tikzpicture}
+    \node[fill=navy,rounded corners=5pt,inner sep=9pt,text width=#1,minimum height=#2,
+          align=left,anchor=north west,text=cream]
+      {{\bfseries\color{lightteal}#3}\\[3pt]{\small #4}};
+  \end{tikzpicture}}
+\newcommand{\minicard}[4]{%
+  \begin{tikzpicture}
+    \node[fill=white,draw=cardline,line width=0.6pt,rounded corners=5pt,inner sep=7pt,
+          text width=#1,minimum height=#2,align=left,anchor=north west]
+      {{\footnotesize{\bfseries\color{teal}#3}\ #4}};
+  \end{tikzpicture}}
+
+\begin{document}
+
+% 1. TITLE
+{\setbeamercolor{background canvas}{bg=navy}
+\begin{frame}[plain]
+  \vspace*{0.9cm}
+  \hspace*{0.6cm}\begin{minipage}{0.88\textwidth}
+    {\color{lightteal}\small\bfseries SEMESTER PROJECT --- FINAL PRESENTATION\par}
+    \vspace{6mm}
+    {\color{cream}\fontsize{34}{38}\selectfont\bfseries Where the Splines\\Run Out\par}
+    \vspace{4mm}
+    {\color{lightteal}\rule{2.4cm}{3pt}}\par
+    \vspace{4mm}
+    {\color{cream!85!navy}\large Layer-wise grid-support coverage as a predictor of\\
+     extrapolation error in Kolmogorov--Arnold Networks\par}
+    \vspace{1.1cm}
+    {\color{cream!70!navy}\small \studentname\par}
+    \vspace{1.5mm}
+    {\color{cream!70!navy}\small \coursename\ \textbullet\ Supervisor: \instructor\par}
+  \end{minipage}
+\end{frame}}
+
+% 2. MECHANISM
+\begin{frame}{Inside one edge: what happens off the grid}
+  \begin{columns}[T]
+    \column{0.62\textwidth}
+    \begin{tikzpicture}[x=1.15cm,y=1.25cm]
+      \fill[teal!12] (0.4,-1.45) rectangle (4.5,1.45);
+      \fill[rust!8]  (4.5,-1.45) rectangle (6.1,1.45);
+      \draw[->,slate] (0.4,-1.45) -- (6.25,-1.45);
+      \draw[->,slate] (0.4,-1.45) -- (0.4,1.6);
+      \draw[dashed,navy] (4.5,-1.45) -- (4.5,1.45);
+      \node[font=\scriptsize,navy,above] at (4.5,1.45) {grid edge $b$};
+      \draw[dashed,slate,thick] plot[domain=0.5:6,samples=70,smooth] (\x,{1.1*sin(1.3*\x r)});
+      \draw[teal,very thick] plot[domain=0.5:4.5,samples=60,smooth] (\x,{1.1*sin(1.3*\x r)});
+      \draw[rust,very thick] (4.5,-0.48) -- (6,-0.65);
+      \node[font=\scriptsize,slate,anchor=west] at (5.0,1.0) {true $f$};
+      \node[font=\scriptsize,rust,anchor=west] at (4.6,-0.95) {KAN: base only};
+      \node[font=\scriptsize,teal] at (2.45,-1.25) {grid = training support};
+      \node[font=\scriptsize,rust] at (5.3,-1.3) {out of grid};
+    \end{tikzpicture}
+    \column{0.35\textwidth}
+    \vspace{4mm}
+    \begin{itemize}
+      \setlength{\itemsep}{6pt}
+      \item Spline lives on $[a,b]$
+      \item Beyond $k$ cells past the edge, all bases are exactly zero (verified)
+      \item The edge reduces to $w_b\,\silu(z)$
+      \item The output no longer reflects what was learned
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% 3. HIDDEN ESCAPE
+\begin{frame}{Hidden layers can escape too}
+  \centering
+  \vspace{2mm}
+  \begin{tikzpicture}[>=Stealth, node distance=1.2cm,
+      box/.style={draw=navy,fill=white,rounded corners=5pt,minimum width=2.5cm,minimum height=1.1cm,align=center,font=\small}]
+    \node[box] (x) {Input $x$\\[-1pt]\scriptsize inside training range};
+    \node[box,right=of x] (l1) {Layer 1\\[-1pt]\scriptsize grid $[a_1,b_1]$};
+    \node[box,right=of l1] (l2) {Layer 2\\[-1pt]\scriptsize grid $[a_2,b_2]$};
+    \node[box,right=of l2] (y) {Output $\hat y$\\[-1pt]\scriptsize possibly wrong};
+    \draw[->,thick,navy] (x) -- (l1);
+    \draw[->,thick,navy] (l1) -- node[above,font=\small] {$h^1$} (l2);
+    \draw[->,thick,navy] (l2) -- (y);
+    \node[draw=okgreen,text=okgreen,rounded corners=8pt,font=\scriptsize\bfseries,inner sep=4pt,below=0.5cm of x] {input range check: PASS};
+    \node[draw=rust,text=rust,rounded corners=8pt,font=\scriptsize\bfseries,inner sep=4pt,below=0.5cm of l2] {$h^1\notin[a_2,b_2]$: FAIL};
+  \end{tikzpicture}
+
+  \vspace{7mm}
+  \begin{minipage}{0.85\textwidth}
+    \centering
+    \large A bounding-box test on the input says everything is fine.\\[2pt]
+    {\color{teal}\bfseries Does a layer-wise check catch real failures? That is the question.}
+  \end{minipage}
+\end{frame}
+
+% 4. RELATED WORK
+\begin{frame}{Positioning relative to AdaptKAN}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.5}
+  \noindent\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{3.2cm}@{}}
+    \toprule
+    \textbf{Work} & \textbf{Target} & \textbf{Signal computed on} & \textbf{Task}\\
+    \midrule
+    AdaptKAN\newline{\scriptsize arXiv:2511.08570} & ID vs.\ OOD labels & Frozen backbone features; log bin mass & Classification\\
+    Canevaro et al.\newline{\scriptsize ICLR 2025} & ID vs.\ OOD labels & Trained vs.\ untrained KAN activations & Classification\\
+    SVGP-KAN, Conformalized-KANs & Uncertainty, intervals & Variance / ensembles & Regression\\
+    \midrule
+    \rowcolor{teal!14}\textbf{This project} & \textbf{Per-sample error} & \textbf{KAN hidden activations, all layers} & \textbf{Regression, controlled shift}\\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+% 5. QUESTION + HYPOTHESES
+\begin{frame}{Research question and hypotheses}
+  \noindent
+  \darkcard{13.2cm}{0.6cm}{Central question}{\footnotesize Can the fraction and severity of a sample's activations outside the trained grids predict that KAN's error on that sample?}
+
+  \vspace{3mm}
+  \noindent
+  \minicard{3.9cm}{1.5cm}{H1}{Coverage correlates positively with normalised error.}\hfill
+  \minicard{3.9cm}{1.5cm}{H2 (central)}{Layer-wise beats input-level in partial Spearman and AUROC.}\hfill
+  \minicard{3.9cm}{1.5cm}{H3}{Importance-weighted scores beat unweighted ones.}
+
+  \vspace{2mm}
+  \noindent
+  \minicard{3.9cm}{1.5cm}{H4}{Adding coverage to baselines raises failure AUROC.}\hspace{0.45cm}
+  \minicard{3.9cm}{1.5cm}{H5}{Harm depends on the function's tails and base term.}
+\end{frame}
+
+% 6. METHOD + SETUP
+\begin{frame}{Method and experimental setup}
+  \begin{columns}[T]
+    \column{0.50\textwidth}
+    \begin{tikzpicture}
+      \node[fill=white,draw=cardline,rounded corners=5pt,inner sep=10pt,text width=5.4cm,align=left,anchor=north west]{%
+        $\displaystyle o_{l,i}=\frac{\text{distance outside grid}}{\text{cell width}}$\\[7pt]
+        $\displaystyle \rho_{l,i}=\min\{1,\;o_{l,i}/k\}$\\[7pt]
+        $\displaystyle S_l=\sum_i \omega_{l,i}\,\rho_{l,i}$\\[7pt]
+        $\displaystyle S=\max_l S_l\ \text{ or }\ \sum_l S_l$};
+    \end{tikzpicture}\\[1mm]
+    {\scriptsize\color{slate} Variants: hard, importance-weighted, unsaturated, data-support}
+    \column{0.46\textwidth}
+    \footnotesize
+    \begin{itemize}
+      \setlength{\itemsep}{3pt}
+      \item 6 functions; train $[0,1]^d$, test $[-1,2]^d$
+      \item 2-layer KAN $[d,5,1]$, $G=5$, $k=3$, fixed grids
+      \item Hidden half-width $R\in\{0.25,\dots,2\}$
+      \item Baselines: bounding box, Mahalanobis, $k$-NN, histogram
+      \item Partial Spearman (controls for bounding box), AUROC, AURC
+      \item 3 to 5 seeds; 95\% intervals
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% 7. RESULT: CLIFF
+\begin{frame}{Result 1: leaving the grid is a cliff}
+  \centering
+  \includegraphics[width=13.6cm]{score_vs_distance.png}
+
+  \vspace{1mm}
+  \begin{minipage}{13.4cm}
+    \footnotesize
+    \begin{itemize}
+      \item Error rises from about $10^{-3}\sigma_f$ to $0.2$--$1\,\sigma_f$ right outside the box (more for cubic, exp).
+      \item Input-level coverage $\approx$ bounding box ($\pm0.05$ Spearman); the histogram score is step-like.
+    \end{itemize}
+  \end{minipage}
+\end{frame}
+
+% 8. RESULT: HIDDEN LAYERS
+\begin{frame}{Result 2: do hidden layers matter? Only sometimes}
+  \centering
+  \includegraphics[width=11.2cm]{fig_h2.png}
+
+  \vspace{1mm}
+  \begin{minipage}{13.4cm}
+    \footnotesize
+    \begin{itemize}
+      \item \textbf{exp:} gain survives a control for output magnitude (10 seeds): $+0.18$ to $+0.78$. Sine, 2D comp., 2D prod.: not robust.
+      \item Hidden-only escapes (input in range) have only $1.3$--$1.8\times$ the error of clean points, versus $\sim10^{3}\times$ outside the box.
+    \end{itemize}
+  \end{minipage}
+\end{frame}
+
+% 9. RESULT: BASE + HOLES
+\begin{frame}{Result 3: base term matters; coverage cannot see holes}
+  \centering
+  \includegraphics[width=12.4cm]{fig_base_holes.png}
+
+  \vspace{1mm}
+  \begin{minipage}{13.4cm}
+    \footnotesize
+    \begin{itemize}
+      \item Without the base term, exp error doubles, and hidden escapes vanish: the base term carries them forward.
+      \item Holes: coverage AUROC $\approx0.5$; $k$-NN $\ge0.987$, histogram $\ge0.997$.
+    \end{itemize}
+  \end{minipage}
+\end{frame}
+
+% 10. RESULT: REAL DATA
+\begin{frame}{Result 4: real data (California housing) is a negative result}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{lcc}
+      \toprule
+      \textbf{Score} & \textbf{Spearman} & \textbf{Failure AUROC}\\
+      \midrule
+      Mahalanobis & 0.095 & 0.684\\
+      Histogram (sum) & 0.065 & 0.684\\
+      $k$-NN & 0.072 & 0.638\\
+      Coverage, input-level & 0.075 & 0.537\\
+      Coverage, layer-wise & $-0.044$ & 0.558\\
+      Bounding box & 0.030 & 0.503\\
+      \bottomrule
+    \end{tabular}
+    \column{0.44\textwidth}
+    \footnotesize
+    \begin{itemize}
+      \setlength{\itemsep}{4pt}
+      \item Train south, test north; 6 features, 5 seeds
+      \item $\le10$ of 5000 test points outside the box: the shift is joint, not marginal
+      \item Failure rate only $5.4$--$6.6\%$ (about the 5\% baseline)
+      \item Range-based coverage has little to detect
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% 11. CONCLUSIONS
+\begin{frame}{Conclusions: hypothesis verdicts}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.35}
+  \noindent\begin{tabular}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{8.2cm}@{}}
+    \toprule
+    H1 & Supported & Positive correlation, but redundant with bounding-box distance\\
+    H2 & Partially supported & Robust for exp (survives magnitude control); inconclusive or negligible for the other three\\
+    H3 & Not supported & Importance weighting no better than uniform\\
+    H4 & Not supported & No complementary gain; mixed sign on real data\\
+    H5 & Supported, refined & Extrapolation never benign; severity depends on the base term\\
+    \bottomrule
+  \end{tabular}
+  \vspace{3mm}
+
+  {\small\color{teal}\bfseries Coverage tells \emph{where} a KAN leaves its learned region, not \emph{how wrong} it will be.}
+\end{frame}
+
+% 12. LIMITATIONS + NEXT
+\begin{frame}{Limitations and future work}
+  \noindent
+  \card{6.2cm}{3.9cm}{Limitations}{\footnotesize
+    $\bullet$ One implementation, fixed grids, small synthetic benchmark\\
+    $\bullet$ 5 seeds: sine and 2D comp.\ gains inconclusive\\
+    $\bullet$ Hidden-layer gain confined to exp; other confounds not excluded\\
+    $\bullet$ Own histogram baseline, not AdaptKAN's code}\hfill
+  \card{6.2cm}{3.9cm}{Future work}{\footnotesize
+    $\bullet$ More functions with growing tails: how general is the exp result?\\
+    $\bullet$ \texttt{pykan} / AdaptKAN grid-update policies\\
+    $\bullet$ AI Feynman equations; other KAN variants and an MLP\\
+    $\bullet$ Combine a coverage flag (extrapolation) with a density score (holes)}
+\end{frame}
+
+\end{document}

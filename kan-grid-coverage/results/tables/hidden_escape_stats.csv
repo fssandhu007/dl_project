@@ -1,0 +1,5 @@
+hidden half-width R,in-distribution hidden escape rate,test samples escaping a hidden layer,hidden-only escapes (input in range),error ratio hidden-only / clean in-box
+0.25,0.30972,0.7604124999999999,0.1577875,1.3770600424983677
+0.5,0.12138,0.5140374999999999,0.06772500000000001,1.7715715472337905
+1.0,0.01922,0.28769999999999996,0.0169375,1.2532711565916699
+2.0,0.0,0.0238125,0.0,
