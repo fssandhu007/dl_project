@@ -2,8 +2,7 @@
 
 **Layer-wise grid-support coverage as a predictor of extrapolation error in Kolmogorov-Arnold Networks (KANs).**
 
-> Replace `YOUR_USERNAME` in the links below after you push this repository to GitHub.
-> [![Tests](https://github.com/YOUR_USERNAME/kan-grid-coverage/actions/workflows/tests.yml/badge.svg)](https://github.com/YOUR_USERNAME/kan-grid-coverage/actions)
+> [![Tests](https://github.com/fssandhu007/dl_project/actions/workflows/tests.yml/badge.svg)](https://github.com/fssandhu007/dl_project/actions)
 
 A KAN edge is `phi(z) = w_b*silu(z) + w_s*sum_m c_m B_m(z)` with B-splines on a finite grid. Outside the grid the spline term is exactly zero and only the base term remains. This project asks: **can the fraction and severity of a sample's activations that fall outside the grids a KAN was trained on predict that KAN's error on that sample?** The full write-up is in [`report/kan_oog_final_report.pdf`](report/kan_oog_final_report.pdf).
 
@@ -33,8 +32,8 @@ report/        final report (LaTeX + PDF);  presentation/  slides;  proposal/  p
 ## Setup
 Requires Python >= 3.9. A GPU is **not** needed (the networks have roughly 100 to 150 parameters).
 ```bash
-git clone https://github.com/YOUR_USERNAME/kan-grid-coverage.git
-cd kan-grid-coverage
+git clone https://github.com/fssandhu007/dl_project.git
+cd dl_project
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt                          # CPU-only PyTorch: pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
